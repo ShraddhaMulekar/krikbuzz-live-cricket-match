@@ -1,6 +1,5 @@
 import bcrypt from "bcrypt";
 import { UserModel } from "../../models/userModel.js";
-import jwt from "jsonwebtoken"
 
 export const SignupController = async (req, res) => {
   const { name, email, password } = req.body||{};
