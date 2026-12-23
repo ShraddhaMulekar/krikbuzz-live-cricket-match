@@ -1,8 +1,6 @@
 import Router from 'express';
+import { SignupController } from '../controllers/users/SignupController.js';
 
 export const userRouter = Router()
 
-userRouter.get("/", (req, res) => {
-    res.json({ message: "User route is working!" })
-    console.log("User route endpoint hit")
-})
+userRouter.post("/signup", SignupController)

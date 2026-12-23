@@ -7,7 +7,7 @@ dotenv.config()
 
 const port = process.env.PORT || 5000
 
-app.use("/users", userRouter)
+app.use("/api/auth", userRouter)
 
 app.listen(port, async()=>{
     await mongoDb()
