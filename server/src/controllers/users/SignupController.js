@@ -2,7 +2,7 @@ import bcrypt from "bcrypt";
 import { UserModel } from "../../models/userModel.js";
 
 export const SignupController = async (req, res) => {
-  const { name, email, password } = req.body||{};
+  const { name, email, password, role } = req.body||{};
 
   if (!name || !email || !password) {
     return res.status(400).json({
@@ -41,10 +41,10 @@ export const SignupController = async (req, res) => {
           error: err,
         });
       }
-
       const newUser = new UserModel({
         name,
         email,
+        role: role === "admin" ? "admin" : "fan",
         password: hash,
       });
       newUser.save()

@@ -41,6 +41,7 @@ export const LogInController = async (req, res) => {
       const payload = {
         id: user._id,
         role: user.role,
+        email: user.email
       };
 
       let token = jwt.sign(payload, process.env.JWT_SECRET, {
