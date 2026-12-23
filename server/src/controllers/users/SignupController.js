@@ -36,7 +36,6 @@ export const SignupController = async (req, res) => {
 
     bcrypt.hash(password, Number(process.env.SALT_ROUNDS), function (err, hash) {
       if (err) {
-        console.log({err})
         return res.status(500).json({
           message: "Error hashing password",
           status: false,
@@ -51,21 +50,14 @@ export const SignupController = async (req, res) => {
       });
       newUser.save()
 
-      const token = jwt.sign(
-        { id: newUser._id, role: newUser.role },
-        process.env.JWT_SECRET,
-        { expiresIn: "7d" }
-      )
-
       return res.status(201).json({
         message: "Sign up Successful!",
         status: true,
         user: newUser,
-        token
       });
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       message: "Error in signup Controller.",
       status: false,
       error: error,
