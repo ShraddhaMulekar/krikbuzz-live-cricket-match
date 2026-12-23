@@ -18,6 +18,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongodb": "^8.0.0",
     "mongoose": "^9.13.6",
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "zod": "^4.6.7"
   }
 }
