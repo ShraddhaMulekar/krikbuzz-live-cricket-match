@@ -1,9 +1,13 @@
 import { app } from "./app.js"
 import dotenv from "dotenv"
-dotenv.config()
 import {mongoDb} from "./config/db.js"
+import { userRouter } from "./routes/userRoute.js"
+
+dotenv.config()
 
 const port = process.env.PORT || 5000
+
+app.use("/users", userRouter)
 
 app.listen(port, async()=>{
     await mongoDb()
