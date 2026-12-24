@@ -6,6 +6,6 @@ app.use(cors())
 app.use(express.json())
 
 app.get("/api/health", (req, res) => {
-  res.json({ status: "OK" })
+  res.json({ status: "ok" })
   console.log("Health check endpoint hit")
 })

@@ -1,15 +1,19 @@
-import { app } from "./app.js"
 import dotenv from "dotenv"
-import {mongoDb} from "./config/db.js"
+import { app } from "./app.js"
+import { mongoDb } from "./config/db.js"
+import { matchRouter } from "./routes/matchRoute.js"
 import { userRouter } from "./routes/userRoute.js"
+import { startSimulator } from "./services/simulator.js"
 
 dotenv.config()
 
-const port = process.env.PORT || 5000
+const port = process.env.PORT || 3000
 
 app.use("/api/auth", userRouter)
+app.use("/api/matches", matchRouter)
 
-app.listen(port, async()=>{
-    await mongoDb()
-    console.log(`Server is running on http://localhost:${port}`)
+app.listen(port, async () => {
+  await mongoDb()
+  startSimulator()
+  console.log(`Server is running on http://localhost:${port}`)
 })

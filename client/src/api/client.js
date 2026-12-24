@@ -61,3 +61,16 @@ export function signup(payload) {
 export function login(payload) {
   return apiRequest("/api/auth/login", { method: "POST", body: payload })
 }
+
+export function getMatches(token) {
+  return apiRequest("/api/matches", { token })
+}
+
+export function getMatch(matchId, token) {
+  return apiRequest(`/api/matches/${matchId}`, { token })
+}
+
+export function getBalls(matchId, since, token) {
+  const seq = Number.isInteger(since) ? since : 0
+  return apiRequest(`/api/matches/${matchId}/balls?since=${seq}`, { token })
+}

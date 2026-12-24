@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute"
 import { AuthProvider } from "./context/AuthContext"
+import { LivePage } from "./pages/Live"
 import { LoginPage } from "./pages/Login"
 import { MatchesPage } from "./pages/Matches"
 import { SignupPage } from "./pages/Signup"
@@ -33,6 +34,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <MatchesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/matches/:matchId"
+              element={
+                <ProtectedRoute>
+                  <LivePage />
                 </ProtectedRoute>
               }
             />
