@@ -1,11 +1,46 @@
-import './App.css'
+import { BrowserRouter, Navigate, Route, Routes } from "react-router"
+import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute"
+import { AuthProvider } from "./context/AuthContext"
+import { LoginPage } from "./pages/Login"
+import { MatchesPage } from "./pages/Matches"
+import { SignupPage } from "./pages/Signup"
 
 function App() {
-
   return (
-    <>
-      <h1>Hello</h1>
-    </>
+    <AuthProvider>
+      <BrowserRouter>
+        <div className="min-h-svh bg-stone-950 text-stone-100">
+          <Routes>
+            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route
+              path="/signup"
+              element={
+                <GuestRoute>
+                  <SignupPage />
+                </GuestRoute>
+              }
+            />
+            <Route
+              path="/login"
+              element={
+                <GuestRoute>
+                  <LoginPage />
+                </GuestRoute>
+              }
+            />
+            <Route
+              path="/matches"
+              element={
+                <ProtectedRoute>
+                  <MatchesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Routes>
+        </div>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }
 

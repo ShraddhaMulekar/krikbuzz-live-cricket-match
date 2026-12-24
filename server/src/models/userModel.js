@@ -24,4 +24,12 @@ const UserSchema = new mongoose.Schema({
     },
 })
 
+UserSchema.set("toJSON", {
+    transform(_doc, ret) {
+        delete ret.password
+        delete ret.__v
+        return ret
+    },
+})
+
 export const UserModel = mongoose.model("User", UserSchema)

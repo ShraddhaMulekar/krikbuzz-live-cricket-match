@@ -1,8 +1,9 @@
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import { UserModel } from "../../models/userModel.js";
 
 export const SignupController = async (req, res) => {
-  const { name, email, password, role } = req.body||{};
+  const { name, email, password, role } = req.body || {};
 
   if (!name || !email || !password) {
     return res.status(400).json({
@@ -10,18 +11,18 @@ export const SignupController = async (req, res) => {
       status: false,
     });
   }
-  if(name.trim().length < 3){
+  if (name.trim().length < 3) {
     return res.status(400).json({
-        message:"Name Length at least 3 characters.",
-        status: false
-    })
+      message: "Name Length at least 3 characters.",
+      status: false,
+    });
   }
 
-  if(password.length < 6){
+  if (password.length < 6) {
     return res.status(400).json({
-        message:"Password Length at least 6 characters.",
-        status: false
-    })
+      message: "Password Length at least 6 characters.",
+      status: false,
+    });
   }
   try {
     const existingUser = await UserModel.findOne({ email });
@@ -33,33 +34,31 @@ export const SignupController = async (req, res) => {
       });
     }
 
-    bcrypt.hash(password, Number(process.env.SALT_ROUNDS), function (err, hash) {
-      if (err) {
-        return res.status(500).json({
-          message: "Error hashing password",
-          status: false,
-          error: err,
-        });
-      }
-      const newUser = new UserModel({
-        name,
-        email,
-        role: role === "admin" ? "admin" : "fan",
-        password: hash,
-      });
-      newUser.save()
+    const saltRounds = Number(process.env.SALT_ROUNDS) || 10;
+    const hash = await bcrypt.hash(password, saltRounds);
+    const newUser = await UserModel.create({
+      name: name.trim(),
+      email,
+      role: role === "admin" ? "admin" : "fan",
+      password: hash,
+    });
 
-      return res.status(201).json({
-        message: "Sign up Successful!",
-        status: true,
-        user: newUser,
-      });
+    const token = jwt.sign(
+      { id: newUser._id, role: newUser.role, email: newUser.email },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
+    return res.status(201).json({
+      message: "Sign up Successful!",
+      status: true,
+      token,
+      user: newUser,
     });
   } catch (error) {
     return res.status(500).json({
       message: "Error in signup Controller.",
       status: false,
-      error: error,
     });
   }
 };
