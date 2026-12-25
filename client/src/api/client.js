@@ -90,3 +90,15 @@ export function getMyPredictions(matchId, token) {
 export function getLeaderboard(matchId, token) {
   return apiRequest(`/api/matches/${matchId}/leaderboard`, { token })
 }
+
+export function getChatMessages(matchId, token) {
+  return apiRequest(`/api/matches/${matchId}/chat`, { token })
+}
+
+export function sendChatMessage(matchId, text, token) {
+  return apiRequest(`/api/matches/${matchId}/chat`, {
+    method: "POST",
+    body: { text },
+    token,
+  })
+}

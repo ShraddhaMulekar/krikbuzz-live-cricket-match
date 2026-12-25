@@ -8,6 +8,7 @@ import { LoginPage } from "./pages/Login";
 import { MatchesPage } from "./pages/Matches";
 import { PredictPage } from "./pages/Predict";
 import { SignupPage } from "./pages/Signup";
+import { ChatPage } from "./pages/Chat";
 
 function ComingSoon({ title }) {
   return (
@@ -59,7 +60,7 @@ function App() {
               <Route index element={<LivePage />} />
               <Route path="predict" element={<PredictPage />} />
               <Route path="leaderboard" element={<LeaderboardPage />} />
-              <Route path="chat" element={<ComingSoon title="Fan Chat" />} />
+              <Route path="chat" element={<ChatPage/>} />
               <Route path="ask" element={<ComingSoon title="Ask the Match" />} />
             </Route>
             <Route path="*" element={<Navigate to="/login" replace />} />

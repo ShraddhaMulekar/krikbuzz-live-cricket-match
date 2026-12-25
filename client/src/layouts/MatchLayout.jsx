@@ -16,6 +16,7 @@ export function MatchLayout() {
   const [balls, setBalls] = useState([])
   const [latestSeq, setLatestSeq] = useState(0)
   const [leaderboardVersion, setLeaderboardVersion] = useState(0)
+  const [latestChat, setLatestChat] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
@@ -83,6 +84,8 @@ export function MatchLayout() {
   const handleEvent = useCallback((event) => {
     if (event?.type === "leaderboard_updated") {
       setLeaderboardVersion((v) => v + 1)
+    } else if (event?.type === "chat" && event.message) {
+      setLatestChat(event.message)
     }
   }, [])
 
@@ -179,6 +182,7 @@ export function MatchLayout() {
               latestSeq,
               socketStatus,
               leaderboardVersion,
+              latestChat,
             }}
           />
         </div>
