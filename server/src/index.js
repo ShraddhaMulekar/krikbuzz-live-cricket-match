@@ -25,6 +25,8 @@ initWebSocketHub(server)
 
 server.listen(port, async () => {
   await mongoDb()
-  startSimulator()
+  if (process.env.RUN_SIMULATOR !== "false") {
+    startSimulator()
+  }
   console.log(`Server is running on http://localhost:${port}`)
 })

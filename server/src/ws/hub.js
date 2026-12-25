@@ -1,9 +1,13 @@
+import { createClient } from "redis"
 import { WebSocket, WebSocketServer } from "ws"
 import { BallModel } from "../models/ballModel.js"
 import { MatchModel } from "../models/matchModel.js"
 import { scoreInnings } from "../services/score.js"
 
+const REDIS_CHANNEL = "krikbuzz:events"
 const rooms = new Map()
+let pubClient = null
+let subClient = null
 
 function addToRoom(matchId, ws) {
   if (!rooms.has(matchId)) {
@@ -47,8 +51,62 @@ function sendJson(ws, payload) {
   }
 }
 
+function deliverLocally(matchId, payload) {
+  const clients = rooms.get(matchId)
+  if (!clients || clients.size === 0) return
+
+  for (const ws of clients) {
+    if (ws.readyState !== WebSocket.OPEN) continue
+
+    if (ws.isReplaying) {
+      ws.pendingQueue.push(payload)
+      continue
+    }
+
+    if (payload.type === "ball") {
+      if (payload.seq <= ws.lastSentSeq) continue
+      ws.lastSentSeq = payload.seq
+    }
+
+    sendJson(ws, payload)
+  }
+}
+
+async function setupRedisPubSub() {
+  const redisUrl = process.env.REDIS_URL
+  if (!redisUrl) return
+
+  try {
+    pubClient = createClient({ url: redisUrl })
+    subClient = pubClient.duplicate()
+
+    pubClient.on("error", (err) => console.log("Redis pub error:", err.message))
+    subClient.on("error", (err) => console.log("Redis sub error:", err.message))
+
+    await Promise.all([pubClient.connect(), subClient.connect()])
+
+    await subClient.subscribe(REDIS_CHANNEL, (raw) => {
+      try {
+        const { matchId, payload } = JSON.parse(raw)
+        if (matchId && payload) {
+          deliverLocally(matchId, payload)
+        }
+      } catch {
+        // Ignore malformed pub/sub message
+      }
+    })
+
+    console.log("WebSocket hub connected to Redis pub/sub")
+  } catch (err) {
+    console.log("Redis unavailable, using local WS broadcast:", err.message)
+    pubClient = null
+    subClient = null
+  }
+}
+
 export function initWebSocketHub(server) {
   const wss = new WebSocketServer({ server, path: "/ws" })
+  setupRedisPubSub()
 
   wss.on("connection", async (ws, req) => {
     const url = new URL(req.url, `http://${req.headers.host || "localhost"}`)
@@ -138,22 +196,12 @@ export function initWebSocketHub(server) {
 }
 
 export function broadcastToMatch(matchId, payload) {
-  const clients = rooms.get(matchId)
-  if (!clients || clients.size === 0) return
-
-  for (const ws of clients) {
-    if (ws.readyState !== WebSocket.OPEN) continue
-
-    if (ws.isReplaying) {
-      ws.pendingQueue.push(payload)
-      continue
-    }
-
-    if (payload.type === "ball") {
-      if (payload.seq <= ws.lastSentSeq) continue
-      ws.lastSentSeq = payload.seq
-    }
-
-    sendJson(ws, payload)
+  if (pubClient?.isReady) {
+    pubClient
+      .publish(REDIS_CHANNEL, JSON.stringify({ matchId, payload }))
+      .catch(() => deliverLocally(matchId, payload))
+    return
   }
+
+  deliverLocally(matchId, payload)
 }
