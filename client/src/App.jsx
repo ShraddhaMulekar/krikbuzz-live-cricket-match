@@ -1,11 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
+import { MatchLayout } from "./layouts/MatchLayout";
 import { LivePage } from "./pages/Live";
 import { LoginPage } from "./pages/Login";
 import { MatchesPage } from "./pages/Matches";
 import { SignupPage } from "./pages/Signup";
-import { MatchLayout } from "./layouts/MatchLayout";
+import { LeaderboardPage } from "./pages/Leaderboard";
+import { PredictPage } from "./pages/Predict";
 
 function App() {
   return (
@@ -47,14 +49,14 @@ function App() {
               }
             />
             <Route index element={<LivePage />} />
-            {/* <Route
+            <Route
               path="predict"
-              element={<ComingSoon title="Over Predictions" />}
+              element={<PredictPage/>}
             />
             <Route
               path="leaderboard"
-              element={<ComingSoon title="Leaderboard" />}
-            /> */}
+              element={<LeaderboardPage/>}
+            />
             {/* <Route path="chat" element={<ComingSoon title="Fan Chat" />} />
             <Route path="ask" element={<ComingSoon title="Ask the Match" />} /> */}
             <Route path="*" element={<Navigate to="/login" replace />} />
