@@ -6,6 +6,7 @@ import { matchRouter } from "./routes/matchRoute.js"
 import { userRouter } from "./routes/userRoute.js"
 import { startSimulator } from "./services/simulator.js"
 import { initWebSocketHub } from "./ws/hub.js"
+import { predictionRouter } from "./routes/predictionRoute.js"
 
 dotenv.config()
 
@@ -13,6 +14,7 @@ const port = process.env.PORT || 3000
 
 app.use("/api/auth", userRouter)
 app.use("/api/matches", matchRouter)
+app.use("/api/matches", predictionRouter)
 
 const server = http.createServer(app)
 initWebSocketHub(server)
