@@ -15,6 +15,7 @@ export function MatchLayout() {
   const [match, setMatch] = useState(null)
   const [balls, setBalls] = useState([])
   const [latestSeq, setLatestSeq] = useState(0)
+  const [leaderboardVersion, setLeaderboardVersion] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
@@ -48,15 +49,11 @@ export function MatchLayout() {
 
     setMatch((prev) => {
       if (!prev) return prev
-      const inningsChanged =
-        incomingBall.cycle !== prev.cycle || incomingBall.innings !== prev.innings
-
       return {
         ...prev,
         cycle: incomingBall.cycle,
         innings: incomingBall.innings,
         score: incomingBall.score || prev.score,
-        ...(inningsChanged ? {} : {}),
       }
     })
 
@@ -83,12 +80,19 @@ export function MatchLayout() {
     })
   }, [])
 
+  const handleEvent = useCallback((event) => {
+    if (event?.type === "leaderboard_updated") {
+      setLeaderboardVersion((v) => v + 1)
+    }
+  }, [])
+
   const { status: socketStatus } = useMatchSocket({
     matchId,
     initialSeq: latestSeq,
     enabled: Boolean(match),
     onBall: handleBall,
     onMatch: handleMatch,
+    onEvent: handleEvent,
   })
 
   const statusBadge =
@@ -174,6 +178,7 @@ export function MatchLayout() {
               balls: balls.filter((b) => sameInnings(b, match)),
               latestSeq,
               socketStatus,
+              leaderboardVersion,
             }}
           />
         </div>
