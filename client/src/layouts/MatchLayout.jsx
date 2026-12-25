@@ -9,6 +9,23 @@ function sameInnings(ball, match) {
   return ball.cycle === match.cycle && ball.innings === match.innings
 }
 
+function readCachedMatch(matchId) {
+  try {
+    const raw = localStorage.getItem(`krikbuzz_cache_${matchId}`)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function writeCachedMatch(matchId, payload) {
+  try {
+    localStorage.setItem(`krikbuzz_cache_${matchId}`, JSON.stringify(payload))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function MatchLayout() {
   const { matchId } = useParams()
   const { token, user, logout } = useAuth()
@@ -18,6 +35,7 @@ export function MatchLayout() {
   const [leaderboardVersion, setLeaderboardVersion] = useState(0)
   const [latestChat, setLatestChat] = useState(null)
   const [inningsSummary, setInningsSummary] = useState(null)
+  const [offlineMode, setOfflineMode] = useState(false)
   const [alertsEnabled, setAlertsEnabled] = useState(
     typeof Notification !== "undefined" && Notification.permission === "granted"
   )
@@ -38,9 +56,20 @@ export function MatchLayout() {
         setMatch(data.match)
         setBalls(data.recentBalls || [])
         setLatestSeq(data.latestSeq || 0)
+        setOfflineMode(false)
         setError("")
       } catch (err) {
-        if (!cancelled) setError(err.message || "Could not load the match.")
+        if (cancelled) return
+        const cached = readCachedMatch(matchId)
+        if (err.status === 0 && cached?.match) {
+          setMatch(cached.match)
+          setBalls(cached.balls || [])
+          setLatestSeq(cached.latestSeq || 0)
+          setOfflineMode(true)
+          setError("")
+        } else {
+          setError(err.message || "Could not load the match.")
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -51,6 +80,12 @@ export function MatchLayout() {
       cancelled = true
     }
   }, [matchId, token])
+
+  useEffect(() => {
+    if (match) {
+      writeCachedMatch(matchId, { match, balls: balls.slice(-30), latestSeq })
+    }
+  }, [matchId, match, balls, latestSeq])
 
   async function toggleWicketAlerts() {
     if (typeof Notification === "undefined") return
@@ -67,6 +102,7 @@ export function MatchLayout() {
   }
 
   const handleBall = useCallback((incomingBall) => {
+    setOfflineMode(false)
     setLatestSeq((prev) => Math.max(prev, incomingBall.seq || 0))
 
     if (
@@ -188,6 +224,12 @@ export function MatchLayout() {
           </button>
         </div>
       </header>
+
+      {offlineMode ? (
+        <p role="status" className="mt-4 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+          Offline mode — showing last cached scorecard and balls.
+        </p>
+      ) : null}
 
       {error ? (
         <p role="alert" className="mt-4 rounded-xl border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
