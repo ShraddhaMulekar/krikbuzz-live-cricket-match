@@ -1,6 +1,12 @@
 import { BallModel } from "../../models/ballModel.js"
 import { MatchModel } from "../../models/matchModel.js"
 import { scoreInnings } from "../../services/score.js"
+import {
+  deliverBall,
+  isSimulatorRunning,
+  pauseSimulator,
+  resumeSimulator,
+} from "../../services/simulator.js"
 
 function publicMatch(match) {
   return {
@@ -119,5 +125,38 @@ export async function listBalls(req, res) {
     return res.json({ balls: balls.map(publicBall) })
   } catch {
     return res.status(500).json({ status: false, message: "Could not load balls." })
+  }
+}
+
+export async function simulateMatch(req, res) {
+  const action = req.body?.action || "step"
+  if (!["step", "pause", "resume", "status"].includes(action)) {
+    return res.status(400).json({
+      status: false,
+      message: "action must be step, pause, resume, or status.",
+    })
+  }
+
+  try {
+    const match = await MatchModel.findById(req.params.id)
+    if (!match) {
+      return res.status(404).json({ status: false, message: "Match not found." })
+    }
+
+    if (action === "pause") {
+      pauseSimulator()
+    } else if (action === "resume") {
+      resumeSimulator()
+    } else if (action === "step") {
+      await deliverBall(match._id)
+    }
+
+    return res.json({
+      status: true,
+      action,
+      running: isSimulatorRunning(),
+    })
+  } catch {
+    return res.status(500).json({ status: false, message: "Simulator action failed." })
   }
 }

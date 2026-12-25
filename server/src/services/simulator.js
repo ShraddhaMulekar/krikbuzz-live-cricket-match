@@ -183,12 +183,12 @@ function publicMatch(match, score) {
 
 let ticking = false
 
-async function deliverBall() {
-  if (ticking) return
+export async function deliverBall(matchId = DEMO_ID) {
+  if (ticking) return null
   ticking = true
   try {
-    const match = await MatchModel.findById(DEMO_ID)
-    if (!match) return
+    const match = await MatchModel.findById(matchId)
+    if (!match) return null
 
     const { state, balls, nextSeq } = await loadState(match)
     const outcome = rollOutcome()
@@ -199,7 +199,6 @@ async function deliverBall() {
     const inningsBalls = [...balls, created]
     const currentScore = scoreInnings(inningsBalls)
 
-    // Broadcast live ball immediately (never blocked by AI)
     broadcastToMatch(match._id, {
       type: "ball",
       seq: created.seq,
@@ -221,7 +220,6 @@ async function deliverBall() {
       score: currentScore,
     })
 
-    // Fire-and-forget AI commentary
     generateBallCommentary(created)
       .then(async (commentary) => {
         await BallModel.updateOne({ _id: created._id }, { $set: { commentary } })
@@ -256,7 +254,6 @@ async function deliverBall() {
       const completedInnings = match.innings
       const completedTeam = match.batting
 
-      // Fire-and-forget AI innings summary (G2)
       generateInningsSummary(match, inningsBalls, currentScore)
         .then((highlights) => {
           broadcastToMatch(match._id, {
@@ -275,24 +272,44 @@ async function deliverBall() {
         match: publicMatch(match, scoreInnings([])),
       })
     }
+
+    return created
   } catch (error) {
     if (error?.code !== 11000) {
       console.log("Simulator ball failed:", error.message)
     }
+    return null
   } finally {
     ticking = false
   }
 }
 
-export function startSimulator() {
+export function isSimulatorRunning() {
+  return Boolean(globalThis.__krikbuzzSimulator)
+}
+
+export function pauseSimulator() {
   if (globalThis.__krikbuzzSimulator) {
     clearInterval(globalThis.__krikbuzzSimulator)
+    globalThis.__krikbuzzSimulator = null
   }
+  return false
+}
+
+export function resumeSimulator() {
+  if (!globalThis.__krikbuzzSimulator) {
+    globalThis.__krikbuzzSimulator = setInterval(() => deliverBall(DEMO_ID), 3000)
+  }
+  return true
+}
+
+export function startSimulator() {
+  pauseSimulator()
 
   ensureDemoMatch()
     .then(() => {
-      deliverBall()
-      globalThis.__krikbuzzSimulator = setInterval(deliverBall, 3000)
+      deliverBall(DEMO_ID)
+      resumeSimulator()
       console.log("Demo match simulator started for match id demo")
     })
     .catch((error) => {
