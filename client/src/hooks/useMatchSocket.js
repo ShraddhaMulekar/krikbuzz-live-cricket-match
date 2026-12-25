@@ -1,19 +1,28 @@
 import { useEffect, useRef, useState } from "react"
 
 function buildWsUrl(matchId, since) {
-  const apiUrl = (import.meta.env.VITE_API_URL).replace(/\/$/, "")
+  const apiUrl = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/$/, "")
   const wsBase = apiUrl.replace(/^http/i, "ws")
   return `${wsBase}/ws?matchId=${encodeURIComponent(matchId)}&since=${since}`
 }
 
-export function useMatchSocket({ matchId, initialSeq = 0, enabled = true, onBall, onMatch }) {
-  const [status, setStatus] = useState("connecting") // connecting | live | reconnecting
+export function useMatchSocket({
+  matchId,
+  initialSeq = 0,
+  enabled = true,
+  onBall,
+  onMatch,
+  onEvent,
+}) {
+  const [status, setStatus] = useState("connecting")
   const lastSeqRef = useRef(initialSeq)
   const onBallRef = useRef(onBall)
   const onMatchRef = useRef(onMatch)
+  const onEventRef = useRef(onEvent)
 
   onBallRef.current = onBall
   onMatchRef.current = onMatch
+  onEventRef.current = onEvent
 
   useEffect(() => {
     if (initialSeq > lastSeqRef.current) {
@@ -30,6 +39,7 @@ export function useMatchSocket({ matchId, initialSeq = 0, enabled = true, onBall
     let attempt = 0
 
     function connect() {
+      if (closedByUser) return
       setStatus(attempt === 0 ? "connecting" : "reconnecting")
       socket = new WebSocket(buildWsUrl(matchId, lastSeqRef.current))
 
@@ -48,6 +58,8 @@ export function useMatchSocket({ matchId, initialSeq = 0, enabled = true, onBall
             onBallRef.current?.(data)
           } else if (data.type === "match" && data.match) {
             onMatchRef.current?.(data.match)
+          } else {
+            onEventRef.current?.(data)
           }
         } catch {
           // Ignore malformed frames
@@ -67,10 +79,11 @@ export function useMatchSocket({ matchId, initialSeq = 0, enabled = true, onBall
       }
     }
 
-    connect()
+    const startTimer = window.setTimeout(connect, 0)
 
     return () => {
       closedByUser = true
+      window.clearTimeout(startTimer)
       window.clearTimeout(retryTimer)
       socket?.close()
     }
