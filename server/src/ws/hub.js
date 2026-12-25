@@ -1,22 +1,22 @@
-import { WebSocket, WebSocketServer } from "ws";
-import { BallModel } from "../models/ballModel.js";
-import { MatchModel } from "../models/matchModel.js";
-import { scoreInnings } from "../services/score.js";
+import { WebSocket, WebSocketServer } from "ws"
+import { BallModel } from "../models/ballModel.js"
+import { MatchModel } from "../models/matchModel.js"
+import { scoreInnings } from "../services/score.js"
 
-const rooms = new Map(); // matchId -> Set<WebSocket>
+const rooms = new Map()
 
 function addToRoom(matchId, ws) {
   if (!rooms.has(matchId)) {
-    rooms.set(matchId, new Set());
+    rooms.set(matchId, new Set())
   }
-  rooms.get(matchId).add(ws);
+  rooms.get(matchId).add(ws)
 }
 
 function removeFromRoom(matchId, ws) {
-  const set = rooms.get(matchId);
-  if (!set) return;
-  set.delete(ws);
-  if (set.size === 0) rooms.delete(matchId);
+  const set = rooms.get(matchId)
+  if (!set) return
+  set.delete(ws)
+  if (set.size === 0) rooms.delete(matchId)
 }
 
 function formatBall(ball) {
@@ -37,71 +37,70 @@ function formatBall(ball) {
     batter: ball.batter,
     bowler: ball.bowler,
     summary: ball.summary,
-  };
+    commentary: ball.commentary || null,
+  }
 }
 
 function sendJson(ws, payload) {
   if (ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify(payload));
+    ws.send(JSON.stringify(payload))
   }
 }
 
 export function initWebSocketHub(server) {
-  const wss = new WebSocketServer({ server, path: "/ws" });
+  const wss = new WebSocketServer({ server, path: "/ws" })
 
   wss.on("connection", async (ws, req) => {
-    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
-    const matchId = url.searchParams.get("matchId") || "demo";
-    const rawSince = url.searchParams.get("since");
-    const since = rawSince !== null && rawSince !== "" ? Number(rawSince) : 0;
+    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`)
+    const matchId = url.searchParams.get("matchId") || "demo"
+    const rawSince = url.searchParams.get("since")
+    const since = rawSince !== null && rawSince !== "" ? Number(rawSince) : 0
 
     if (!Number.isInteger(since) || since < 0) {
-      sendJson(ws, { type: "error", message: "since must be a whole number." });
-      ws.close(1008, "Invalid since");
-      return;
+      sendJson(ws, { type: "error", message: "since must be a whole number." })
+      ws.close(1008, "Invalid since")
+      return
     }
 
-    // Buffer live messages until missed-ball replay finishes so order is guaranteed
-    ws.isReplaying = true;
-    ws.pendingQueue = [];
-    ws.lastSentSeq = since;
-    ws.matchId = matchId;
+    ws.isReplaying = true
+    ws.pendingQueue = []
+    ws.lastSentSeq = since
+    ws.matchId = matchId
 
-    addToRoom(matchId, ws);
+    addToRoom(matchId, ws)
 
     ws.on("close", () => {
-      removeFromRoom(matchId, ws);
-    });
+      removeFromRoom(matchId, ws)
+    })
 
     ws.on("error", () => {
-      removeFromRoom(matchId, ws);
-    });
+      removeFromRoom(matchId, ws)
+    })
 
     try {
-      const match = await MatchModel.findById(matchId);
+      const match = await MatchModel.findById(matchId)
       if (!match) {
-        sendJson(ws, { type: "error", message: "Match not found." });
-        ws.close(1008, "Match not found");
-        return;
+        sendJson(ws, { type: "error", message: "Match not found." })
+        ws.close(1008, "Match not found")
+        return
       }
 
       const missedBalls = await BallModel.find({
         matchId,
         seq: { $gt: since },
-      }).sort({ seq: 1 });
+      }).sort({ seq: 1 })
 
       for (const ball of missedBalls) {
-        if (ws.readyState !== WebSocket.OPEN) break;
-        sendJson(ws, formatBall(ball));
-        ws.lastSentSeq = Math.max(ws.lastSentSeq, ball.seq);
+        if (ws.readyState !== WebSocket.OPEN) break
+        sendJson(ws, formatBall(ball))
+        ws.lastSentSeq = Math.max(ws.lastSentSeq, ball.seq)
       }
 
-      // Send current match + score snapshot after replay
       const currentBalls = await BallModel.find({
         matchId: match._id,
         cycle: match.cycle,
         innings: match.innings,
-      }).sort({ seq: 1 });
+      }).sort({ seq: 1 })
 
       sendJson(ws, {
         type: "match",
@@ -119,43 +118,42 @@ export function initWebSocketHub(server) {
           target: match.target,
           score: scoreInnings(currentBalls),
         },
-      });
+      })
 
-      // Flush any live events that arrived during replay
-      ws.isReplaying = false;
+      ws.isReplaying = false
       for (const queued of ws.pendingQueue) {
-        if (queued.type === "ball" && queued.seq <= ws.lastSentSeq) continue;
-        sendJson(ws, queued);
+        if (queued.type === "ball" && queued.seq <= ws.lastSentSeq) continue
+        sendJson(ws, queued)
         if (queued.type === "ball") {
-          ws.lastSentSeq = Math.max(ws.lastSentSeq, queued.seq);
+          ws.lastSentSeq = Math.max(ws.lastSentSeq, queued.seq)
         }
       }
-      ws.pendingQueue = [];
+      ws.pendingQueue = []
     } catch {
-      ws.close(1011, "Replay failed");
+      ws.close(1011, "Replay failed")
     }
-  });
+  })
 
-  return wss;
+  return wss
 }
 
 export function broadcastToMatch(matchId, payload) {
-  const clients = rooms.get(matchId);
-  if (!clients || clients.size === 0) return;
+  const clients = rooms.get(matchId)
+  if (!clients || clients.size === 0) return
 
   for (const ws of clients) {
-    if (ws.readyState !== WebSocket.OPEN) continue;
+    if (ws.readyState !== WebSocket.OPEN) continue
 
     if (ws.isReplaying) {
-      ws.pendingQueue.push(payload);
-      continue;
+      ws.pendingQueue.push(payload)
+      continue
     }
 
     if (payload.type === "ball") {
-      if (payload.seq <= ws.lastSentSeq) continue;
-      ws.lastSentSeq = payload.seq;
+      if (payload.seq <= ws.lastSentSeq) continue
+      ws.lastSentSeq = payload.seq
     }
 
-    sendJson(ws, payload);
+    sendJson(ws, payload)
   }
 }

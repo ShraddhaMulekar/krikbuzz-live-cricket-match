@@ -35,6 +35,7 @@ function publicBall(ball) {
     batter: ball.batter,
     bowler: ball.bowler,
     summary: ball.summary,
+    commentary: ball.commentary || null,
   }
 }
 

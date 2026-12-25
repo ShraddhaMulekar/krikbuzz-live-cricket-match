@@ -1,5 +1,6 @@
 import { BallModel } from "../models/ballModel.js"
 import { MatchModel } from "../models/matchModel.js"
+import { generateBallCommentary, generateInningsSummary } from "./ai.js"
 import { scoreInnings } from "./score.js"
 import { scoreCompletedOver } from "./scoring.js"
 import { broadcastToMatch } from "../ws/hub.js"
@@ -195,8 +196,10 @@ async function deliverBall() {
     const created = await BallModel.create(stored)
     applyStored(state, stored)
 
-    const currentScore = scoreInnings([...balls, created])
+    const inningsBalls = [...balls, created]
+    const currentScore = scoreInnings(inningsBalls)
 
+    // Broadcast live ball immediately (never blocked by AI)
     broadcastToMatch(match._id, {
       type: "ball",
       seq: created.seq,
@@ -214,8 +217,22 @@ async function deliverBall() {
       batter: created.batter,
       bowler: created.bowler,
       summary: created.summary,
+      commentary: null,
       score: currentScore,
     })
+
+    // Fire-and-forget AI commentary
+    generateBallCommentary(created)
+      .then(async (commentary) => {
+        await BallModel.updateOne({ _id: created._id }, { $set: { commentary } })
+        broadcastToMatch(match._id, {
+          type: "commentary",
+          seq: created.seq,
+          matchId: created.matchId,
+          commentary,
+        })
+      })
+      .catch(() => {})
 
     const overFinished = created.legal && state.legalBalls % 6 === 0
     const isInningsDone = inningsDone(match, state)
@@ -236,6 +253,22 @@ async function deliverBall() {
     }
 
     if (isInningsDone) {
+      const completedInnings = match.innings
+      const completedTeam = match.batting
+
+      // Fire-and-forget AI innings summary (G2)
+      generateInningsSummary(match, inningsBalls, currentScore)
+        .then((highlights) => {
+          broadcastToMatch(match._id, {
+            type: "innings_summary",
+            innings: completedInnings,
+            team: completedTeam,
+            score: currentScore,
+            highlights,
+          })
+        })
+        .catch(() => {})
+
       await advanceInnings(match, state)
       broadcastToMatch(match._id, {
         type: "match",

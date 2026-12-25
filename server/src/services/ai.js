@@ -1,3 +1,5 @@
+import { scoreInnings } from "./score.js"
+
 const BLOCKED_TERMS = [
   "fuck",
   "shit",
@@ -25,7 +27,7 @@ function containsBlockedTerm(text) {
   })
 }
 
-async function callLlmJson(systemPrompt, userPrompt) {
+async function callLlm(systemPrompt, userPrompt, { json = false } = {}) {
   const geminiKey = process.env.GEMINI_API_KEY
   const groqKey = process.env.GROQ_API_KEY
 
@@ -38,15 +40,15 @@ async function callLlmJson(systemPrompt, userPrompt) {
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
         generationConfig: {
-          temperature: 0,
-          responseMimeType: "application/json",
+          temperature: 0.2,
+          ...(json ? { responseMimeType: "application/json" } : {}),
         },
       }),
     })
     if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`)
     const data = await res.json()
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}"
-    return JSON.parse(raw)
+    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || ""
+    return json ? JSON.parse(raw || "{}") : raw.trim()
   }
 
   if (groqKey) {
@@ -59,8 +61,8 @@ async function callLlmJson(systemPrompt, userPrompt) {
       },
       body: JSON.stringify({
         model,
-        temperature: 0,
-        response_format: { type: "json_object" },
+        temperature: 0.2,
+        ...(json ? { response_format: { type: "json_object" } } : {}),
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
@@ -69,8 +71,8 @@ async function callLlmJson(systemPrompt, userPrompt) {
     })
     if (!res.ok) throw new Error(`Groq HTTP ${res.status}`)
     const data = await res.json()
-    const raw = data?.choices?.[0]?.message?.content || "{}"
-    return JSON.parse(raw)
+    const raw = data?.choices?.[0]?.message?.content || ""
+    return json ? JSON.parse(raw || "{}") : raw.trim()
   }
 
   return null
@@ -87,7 +89,7 @@ export async function moderateMessage(text) {
   try {
     const systemPrompt =
       'You are a strict chat moderator for a live cricket fan chat. Allow normal cricket banter, excitement, and criticism of play. Block profanity, slurs, personal attacks, threats, harassment, or spam. Respond ONLY with JSON: {"allowed": true} or {"allowed": false, "reason": "short reason"}.'
-    const result = await callLlmJson(systemPrompt, `Message: ${JSON.stringify(text)}`)
+    const result = await callLlm(systemPrompt, `Message: ${JSON.stringify(text)}`, { json: true })
 
     if (result && typeof result.allowed === "boolean") {
       return {
@@ -100,4 +102,183 @@ export async function moderateMessage(text) {
   }
 
   return { allowed: true }
+}
+
+function fallbackCommentary(ball) {
+  const overLabel = `${Math.max(ball.over - 1, 0)}.${ball.ball}`
+  if (ball.wicket) return `${overLabel}: Big breakthrough! ${ball.bowler} removes ${ball.batter}!`
+  if (ball.extra === "wide") return `${overLabel}: ${ball.bowler} drifts wide, conceding 1 extra.`
+  if (ball.extra === "no-ball") return `${overLabel}: Overstepped! ${ball.bowler} bowls a no-ball.`
+  if (ball.runs === 6) return `${overLabel}: Massive strike! ${ball.batter} launches ${ball.bowler} for six!`
+  if (ball.runs === 4) return `${overLabel}: Cracked away for four by ${ball.batter} off ${ball.bowler}.`
+  if (ball.runs === 0) return `${overLabel}: Tight line from ${ball.bowler}, ${ball.batter} plays out a dot.`
+  return `${overLabel}: ${ball.batter} rotates strike with ${ball.runs} off ${ball.bowler}.`
+}
+
+export async function generateBallCommentary(ball) {
+  const ballData = {
+    over: ball.over,
+    ball: ball.ball,
+    batter: ball.batter,
+    bowler: ball.bowler,
+    runs: ball.runs,
+    extra: ball.extra,
+    extraRuns: ball.extraRuns,
+    total: ball.total,
+    wicket: ball.wicket,
+  }
+
+  try {
+    const systemPrompt =
+      "You are a live cricket commentator. Write exactly ONE short, energetic sentence of commentary using ONLY the provided ball JSON. Never invent player stats, match scores, venues, or events not in the JSON."
+    const text = await callLlm(systemPrompt, `Ball: ${JSON.stringify(ballData)}`)
+    if (text) return text.replace(/\s+/g, " ").trim()
+  } catch {
+    // Fallback below
+  }
+
+  return fallbackCommentary(ball)
+}
+
+function computeStats(match, balls) {
+  const currentBalls = balls.filter((b) => b.innings === match.innings)
+  const currentScore = scoreInnings(currentBalls)
+
+  const battersMap = new Map()
+  const bowlersMap = new Map()
+
+  for (const b of currentBalls) {
+    if (!battersMap.has(b.batter)) {
+      battersMap.set(b.batter, { name: b.batter, runs: 0, balls: 0, fours: 0, sixes: 0, out: false })
+    }
+    const bat = battersMap.get(b.batter)
+    bat.runs += b.runs || 0
+    if (b.extra !== "wide") bat.balls += 1
+    if (b.runs === 4) bat.fours += 1
+    if (b.runs === 6) bat.sixes += 1
+    if (b.wicket) bat.out = true
+
+    if (!bowlersMap.has(b.bowler)) {
+      bowlersMap.set(b.bowler, { name: b.bowler, runs: 0, legalBalls: 0, wickets: 0 })
+    }
+    const bowl = bowlersMap.get(b.bowler)
+    bowl.runs += b.total || 0
+    if (b.legal) bowl.legalBalls += 1
+    if (b.wicket) bowl.wickets += 1
+  }
+
+  const batters = [...battersMap.values()].sort((a, b) => b.runs - a.runs || a.balls - b.balls)
+  const bowlers = [...bowlersMap.values()]
+    .map((bw) => ({
+      ...bw,
+      overs: `${Math.floor(bw.legalBalls / 6)}.${bw.legalBalls % 6}`,
+    }))
+    .sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)
+
+  return {
+    matchTitle: match.title,
+    format: match.format,
+    innings: match.innings,
+    battingTeam: match.batting,
+    bowlingTeam: match.bowling,
+    target: match.target,
+    score: currentScore,
+    topScorer: batters[0] || null,
+    topBowler: bowlers[0] || null,
+    batters,
+    bowlers,
+    lastBall: currentBalls[currentBalls.length - 1] || null,
+  }
+}
+
+function fallbackAnswer(stats, question) {
+  const q = question.toLowerCase()
+
+  if (stats.score.legalBalls === 0 && !stats.lastBall) {
+    return "No balls have been bowled in the current innings yet."
+  }
+
+  if (q.includes("top scorer") || q.includes("most runs") || q.includes("highest scorer")) {
+    if (!stats.topScorer) return "No batting stats are available yet."
+    const s = stats.topScorer
+    return `${s.name} is the top scorer with ${s.runs} runs off ${s.balls} balls (${s.fours} fours, ${s.sixes} sixes).`
+  }
+
+  if (q.includes("wicket") || q.includes("top bowler") || q.includes("best bowler")) {
+    if (!stats.topBowler) return "No bowling stats are available yet."
+    const b = stats.topBowler
+    return `${b.name} leads the bowling with ${b.wickets} wicket(s) for ${b.runs} runs in ${b.overs} overs.`
+  }
+
+  if (q.includes("score") || q.includes("runs") || q.includes("overs")) {
+    return `${stats.battingTeam} are ${stats.score.runs}/${stats.score.wickets} in ${stats.score.overs} overs (run rate ${stats.score.runRate}).`
+  }
+
+  if (q.includes("run rate")) {
+    return `The current run rate is ${stats.score.runRate}.`
+  }
+
+  if (q.includes("target")) {
+    return stats.target != null
+      ? `The target is ${stats.target} runs.`
+      : "There is no target yet because this is the first innings."
+  }
+
+  return "I cannot answer that from the stored match data."
+}
+
+export async function answerMatchQuestion(match, cycleBalls, question) {
+  const stats = computeStats(match, cycleBalls)
+
+  try {
+    const systemPrompt = [
+      "You are a cricket match assistant.",
+      "Answer the user's question using ONLY the JSON in MATCH_DATA.",
+      "STRICT RULES:",
+      "1. NEVER invent, guess, or extrapolate any number, player, venue, weather, or fact not in MATCH_DATA.",
+      "2. If MATCH_DATA does not contain the information needed to answer, reply exactly: I cannot answer that from the stored match data.",
+      "3. Keep your answer concise (1-2 sentences).",
+    ].join("\n")
+
+    const answer = await callLlm(
+      systemPrompt,
+      `MATCH_DATA: ${JSON.stringify(stats)}\n\nQUESTION: ${question}`
+    )
+    if (answer) return answer
+  } catch {
+    // Fallback below
+  }
+
+  return fallbackAnswer(stats, question)
+}
+
+export async function generateInningsSummary(match, inningsBalls, score) {
+  const stats = computeStats({ ...match.toObject(), innings: inningsBalls[0]?.innings || match.innings }, inningsBalls)
+
+  const fallbackHighlights = [
+    `${stats.battingTeam} finished on ${score.runs}/${score.wickets} in ${score.overs} overs (RR ${score.runRate}).`,
+    stats.topScorer
+      ? `Top scorer: ${stats.topScorer.name} with ${stats.topScorer.runs} off ${stats.topScorer.balls} balls.`
+      : "No batters recorded runs.",
+    stats.topBowler
+      ? `Pick of the bowlers: ${stats.topBowler.name} (${stats.topBowler.wickets}/${stats.topBowler.runs} in ${stats.topBowler.overs} overs).`
+      : "No bowlers recorded overs.",
+  ]
+
+  try {
+    const systemPrompt =
+      'Summarize this cricket innings into exactly 3 short highlights using ONLY the provided JSON stats. Respond ONLY with JSON: {"highlights": ["...", "...", "..."]}.'
+    const result = await callLlm(
+      systemPrompt,
+      `INNINGS_STATS: ${JSON.stringify({ battingTeam: stats.battingTeam, score, topScorer: stats.topScorer, topBowler: stats.topBowler })}`,
+      { json: true }
+    )
+    if (Array.isArray(result?.highlights) && result.highlights.length > 0) {
+      return result.highlights.slice(0, 3)
+    }
+  } catch {
+    // Fallback below
+  }
+
+  return fallbackHighlights
 }
