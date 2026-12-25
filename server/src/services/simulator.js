@@ -1,6 +1,7 @@
 import { BallModel } from "../models/ballModel.js"
 import { MatchModel } from "../models/matchModel.js"
 import { scoreInnings } from "./score.js"
+import { scoreCompletedOver } from "./scoring.js"
 import { broadcastToMatch } from "../ws/hub.js"
 
 const DEMO_ID = "demo"
@@ -216,7 +217,25 @@ async function deliverBall() {
       score: currentScore,
     })
 
-    if (inningsDone(match, state)) {
+    const overFinished = created.legal && state.legalBalls % 6 === 0
+    const isInningsDone = inningsDone(match, state)
+
+    if (overFinished || isInningsDone) {
+      const scored = await scoreCompletedOver({
+        matchId: match._id,
+        cycle: created.cycle,
+        innings: created.innings,
+        over: created.over,
+      })
+      if (scored.updatedCount > 0) {
+        broadcastToMatch(match._id, {
+          type: "leaderboard_updated",
+          over: created.over,
+        })
+      }
+    }
+
+    if (isInningsDone) {
       await advanceInnings(match, state)
       broadcastToMatch(match._id, {
         type: "match",
