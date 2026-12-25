@@ -74,3 +74,19 @@ export function getBalls(matchId, since, token) {
   const seq = Number.isInteger(since) ? since : 0
   return apiRequest(`/api/matches/${matchId}/balls?since=${seq}`, { token })
 }
+
+export function createPrediction(matchId, payload, token) {
+  return apiRequest(`/api/matches/${matchId}/predictions`, {
+    method: "POST",
+    body: payload,
+    token,
+  })
+}
+
+export function getMyPredictions(matchId, token) {
+  return apiRequest(`/api/matches/${matchId}/predictions/mine`, { token })
+}
+
+export function getLeaderboard(matchId, token) {
+  return apiRequest(`/api/matches/${matchId}/leaderboard`, { token })
+}
