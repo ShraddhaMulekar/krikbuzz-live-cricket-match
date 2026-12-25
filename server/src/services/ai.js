@@ -288,13 +288,13 @@ function fallbackAnswer(stats, question) {
 
 export async function answerMatchQuestion(match, cycleBalls, question) {
   const stats = computeStats(match, cycleBalls)
-  console.log("ASK DEBUG:", {
-    innings: match.innings,
-    cycle: match.cycle,
-    cycleBallsCount: cycleBalls.length,
-    score: stats.score,
-    topScorer: stats.topScorer,
-  })
+  // console.log("ASK DEBUG:", {
+  //   innings: match.innings,
+  //   cycle: match.cycle,
+  //   cycleBallsCount: cycleBalls.length,
+  //   score: stats.score,
+  //   topScorer: stats.topScorer,
+  // })
 
   try {
     const systemPrompt = [
@@ -311,7 +311,7 @@ export async function answerMatchQuestion(match, cycleBalls, question) {
       systemPrompt,
       `MATCH_DATA: ${JSON.stringify(stats)}\n\nQUESTION: ${question}`
     )
-    console.log("ASK LLM RAW ANSWER:", answer)
+    // console.log("ASK LLM RAW ANSWER:", answer)
     if (answer) return answer
   } catch (err) {
     console.log("Ask LLM fallback:", err.message)
