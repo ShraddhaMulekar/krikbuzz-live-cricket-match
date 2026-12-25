@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Link, NavLink, Outlet, useParams } from "react-router"
 import { getMatch } from "../api/client"
 import { Scoreboard } from "../components/Scoreboard"
@@ -18,8 +18,14 @@ export function MatchLayout() {
   const [leaderboardVersion, setLeaderboardVersion] = useState(0)
   const [latestChat, setLatestChat] = useState(null)
   const [inningsSummary, setInningsSummary] = useState(null)
+  const [alertsEnabled, setAlertsEnabled] = useState(
+    typeof Notification !== "undefined" && Notification.permission === "granted"
+  )
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+
+  const alertsRef = useRef(alertsEnabled)
+  alertsRef.current = alertsEnabled
 
   useEffect(() => {
     let cancelled = false
@@ -46,8 +52,34 @@ export function MatchLayout() {
     }
   }, [matchId, token])
 
+  async function toggleWicketAlerts() {
+    if (typeof Notification === "undefined") return
+    if (alertsEnabled) {
+      setAlertsEnabled(false)
+      return
+    }
+    if (Notification.permission === "granted") {
+      setAlertsEnabled(true)
+      return
+    }
+    const perm = await Notification.requestPermission()
+    setAlertsEnabled(perm === "granted")
+  }
+
   const handleBall = useCallback((incomingBall) => {
     setLatestSeq((prev) => Math.max(prev, incomingBall.seq || 0))
+
+    if (
+      incomingBall.wicket &&
+      alertsRef.current &&
+      typeof Notification !== "undefined" &&
+      Notification.permission === "granted"
+    ) {
+      new Notification("WICKET!", {
+        body: incomingBall.summary,
+        tag: `wicket-${incomingBall.seq}`,
+      })
+    }
 
     setMatch((prev) => {
       if (!prev) return prev
@@ -130,7 +162,20 @@ export function MatchLayout() {
             {match?.title || "Live match"}
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {typeof Notification !== "undefined" ? (
+            <button
+              type="button"
+              onClick={toggleWicketAlerts}
+              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                alertsEnabled
+                  ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-300"
+                  : "border-white/15 text-stone-300 hover:bg-white/5"
+              }`}
+            >
+              {alertsEnabled ? "Wicket alerts: On" : "Wicket alerts: Off"}
+            </button>
+          ) : null}
           <span className={`rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${statusBadge}`}>
             {socketStatus}
           </span>
