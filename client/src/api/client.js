@@ -102,3 +102,11 @@ export function sendChatMessage(matchId, text, token) {
     token,
   })
 }
+
+export function askMatch(matchId, question, token) {
+  return apiRequest(`/api/matches/${matchId}/ask`, {
+    method: "POST",
+    body: { question },
+    token,
+  })
+}

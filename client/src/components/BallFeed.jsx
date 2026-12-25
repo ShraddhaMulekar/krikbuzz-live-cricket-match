@@ -44,6 +44,11 @@ export function BallFeed({ balls }) {
                 </p>
               </div>
               <p className="mt-1 text-sm leading-6 text-stone-200">{ball.summary}</p>
+              {ball.commentary ? (
+                <p className="mt-1.5 rounded-lg border border-emerald-400/20 bg-emerald-500/5 px-2.5 py-1.5 text-xs text-emerald-200">
+                  AI: {ball.commentary}
+                </p>
+              ) : null}
               <p className="mt-1 text-xs text-stone-500">
                 {ball.batter} · {ball.bowler} · seq {ball.seq}
               </p>

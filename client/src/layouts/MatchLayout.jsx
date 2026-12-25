@@ -17,6 +17,7 @@ export function MatchLayout() {
   const [latestSeq, setLatestSeq] = useState(0)
   const [leaderboardVersion, setLeaderboardVersion] = useState(0)
   const [latestChat, setLatestChat] = useState(null)
+  const [inningsSummary, setInningsSummary] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
@@ -86,6 +87,12 @@ export function MatchLayout() {
       setLeaderboardVersion((v) => v + 1)
     } else if (event?.type === "chat" && event.message) {
       setLatestChat(event.message)
+    } else if (event?.type === "commentary" && typeof event.seq === "number") {
+      setBalls((prev) =>
+        prev.map((b) => (b.seq === event.seq ? { ...b, commentary: event.commentary } : b))
+      )
+    } else if (event?.type === "innings_summary") {
+      setInningsSummary(event)
     }
   }, [])
 
@@ -183,6 +190,7 @@ export function MatchLayout() {
               socketStatus,
               leaderboardVersion,
               latestChat,
+              inningsSummary,
             }}
           />
         </div>
