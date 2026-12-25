@@ -5,6 +5,7 @@ import { LivePage } from "./pages/Live";
 import { LoginPage } from "./pages/Login";
 import { MatchesPage } from "./pages/Matches";
 import { SignupPage } from "./pages/Signup";
+import { MatchLayout } from "./layouts/MatchLayout";
 
 function App() {
   return (
@@ -41,10 +42,21 @@ function App() {
               path="/matches/:matchId"
               element={
                 <ProtectedRoute>
-                  <LivePage />
+                  <MatchLayout />
                 </ProtectedRoute>
               }
             />
+            <Route index element={<LivePage />} />
+            {/* <Route
+              path="predict"
+              element={<ComingSoon title="Over Predictions" />}
+            />
+            <Route
+              path="leaderboard"
+              element={<ComingSoon title="Leaderboard" />}
+            /> */}
+            {/* <Route path="chat" element={<ComingSoon title="Fan Chat" />} />
+            <Route path="ask" element={<ComingSoon title="Ask the Match" />} /> */}
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </div>

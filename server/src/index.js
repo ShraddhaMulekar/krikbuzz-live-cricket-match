@@ -17,7 +17,7 @@ app.use("/api/matches", matchRouter)
 const server = http.createServer(app)
 initWebSocketHub(server)
 
-app.listen(port, async () => {
+server.listen(port, async () => {
   await mongoDb()
   startSimulator()
   console.log(`Server is running on http://localhost:${port}`)
