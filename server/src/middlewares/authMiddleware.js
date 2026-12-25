@@ -26,7 +26,7 @@ export const authMiddleware = async(req, res, next)=>{
 export const adminMiddleware = async(req, res, next)=>{
     try {
         if(req.user.role !== "admin"){
-            return res.status(403).message({
+            return res.status(403).json({
                 message:"Only for Admin",
                 status: false
             })

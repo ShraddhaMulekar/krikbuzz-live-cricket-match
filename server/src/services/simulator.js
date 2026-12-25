@@ -1,5 +1,7 @@
 import { BallModel } from "../models/ballModel.js"
 import { MatchModel } from "../models/matchModel.js"
+import { scoreInnings } from "./score.js"
+import { broadcastToMatch } from "../ws/hub.js"
 
 const DEMO_ID = "demo"
 const TEAMS = {
@@ -140,7 +142,7 @@ async function loadState(match) {
   for (const ball of balls) applyStored(state, ball)
 
   const last = await BallModel.findOne({ matchId: match._id }).sort({ seq: -1 })
-  return { state, nextSeq: last ? last.seq + 1 : 1 }
+  return { state, balls, nextSeq: last ? last.seq + 1 : 1 }
 }
 
 async function advanceInnings(match, state) {
@@ -160,6 +162,23 @@ async function advanceInnings(match, state) {
   await match.save()
 }
 
+function publicMatch(match, score) {
+  return {
+    id: match._id,
+    title: match.title,
+    teams: match.teams,
+    batting: match.batting,
+    bowling: match.bowling,
+    status: match.status,
+    format: match.format,
+    overs: match.overs,
+    innings: match.innings,
+    cycle: match.cycle,
+    target: match.target,
+    score,
+  }
+}
+
 let ticking = false
 
 async function deliverBall() {
@@ -169,14 +188,40 @@ async function deliverBall() {
     const match = await MatchModel.findById(DEMO_ID)
     if (!match) return
 
-    const { state, nextSeq } = await loadState(match)
+    const { state, balls, nextSeq } = await loadState(match)
     const outcome = rollOutcome()
     const stored = buildBall(match, state, nextSeq, outcome)
-    await BallModel.create(stored)
+    const created = await BallModel.create(stored)
     applyStored(state, stored)
+
+    const currentScore = scoreInnings([...balls, created])
+
+    broadcastToMatch(match._id, {
+      type: "ball",
+      seq: created.seq,
+      matchId: created.matchId,
+      cycle: created.cycle,
+      innings: created.innings,
+      over: created.over,
+      ball: created.ball,
+      runs: created.runs,
+      extra: created.extra,
+      extraRuns: created.extraRuns,
+      total: created.total,
+      legal: created.legal,
+      wicket: created.wicket,
+      batter: created.batter,
+      bowler: created.bowler,
+      summary: created.summary,
+      score: currentScore,
+    })
 
     if (inningsDone(match, state)) {
       await advanceInnings(match, state)
+      broadcastToMatch(match._id, {
+        type: "match",
+        match: publicMatch(match, scoreInnings([])),
+      })
     }
   } catch (error) {
     if (error?.code !== 11000) {

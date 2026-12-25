@@ -1,10 +1,10 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router"
-import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute"
-import { AuthProvider } from "./context/AuthContext"
-import { LivePage } from "./pages/Live"
-import { LoginPage } from "./pages/Login"
-import { MatchesPage } from "./pages/Matches"
-import { SignupPage } from "./pages/Signup"
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
+import { AuthProvider } from "./context/AuthContext";
+import { LivePage } from "./pages/Live";
+import { LoginPage } from "./pages/Login";
+import { MatchesPage } from "./pages/Matches";
+import { SignupPage } from "./pages/Signup";
 
 function App() {
   return (
@@ -50,7 +50,7 @@ function App() {
         </div>
       </BrowserRouter>
     </AuthProvider>
-  )
+  );
 }
 
-export default App
+export default App;
