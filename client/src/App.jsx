@@ -59,8 +59,8 @@ function App() {
               <Route index element={<LivePage />} />
               <Route path="predict" element={<PredictPage />} />
               <Route path="leaderboard" element={<LeaderboardPage />} />
-              {/* <Route path="chat" element={<ComingSoon title="Fan Chat" />} />
-              <Route path="ask" element={<ComingSoon title="Ask the Match" />} /> */}
+              <Route path="chat" element={<ComingSoon title="Fan Chat" />} />
+              <Route path="ask" element={<ComingSoon title="Ask the Match" />} />
             </Route>
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
