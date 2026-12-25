@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { MatchLayout } from "./layouts/MatchLayout";
+import { AdminPage } from "./pages/Admin";
 import { AskPage } from "./pages/Ask";
 import { ChatPage } from "./pages/Chat";
 import { LeaderboardPage } from "./pages/Leaderboard";
@@ -55,6 +56,7 @@ function App() {
               <Route path="leaderboard" element={<LeaderboardPage />} />
               <Route path="chat" element={<ChatPage />} />
               <Route path="ask" element={<AskPage />} />
+              <Route path="admin" element={<AdminPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>

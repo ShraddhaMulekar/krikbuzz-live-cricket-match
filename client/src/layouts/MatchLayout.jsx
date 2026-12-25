@@ -11,7 +11,7 @@ function sameInnings(ball, match) {
 
 export function MatchLayout() {
   const { matchId } = useParams()
-  const { token, logout } = useAuth()
+  const { token, user, logout } = useAuth()
   const [match, setMatch] = useState(null)
   const [balls, setBalls] = useState([])
   const [latestSeq, setLatestSeq] = useState(0)
@@ -116,6 +116,7 @@ export function MatchLayout() {
     { to: `/matches/${matchId}/leaderboard`, label: "Leaderboard" },
     { to: `/matches/${matchId}/chat`, label: "Chat" },
     { to: `/matches/${matchId}/ask`, label: "Ask" },
+    ...(user?.role === "admin" ? [{ to: `/matches/${matchId}/admin`, label: "Admin" }] : []),
   ]
 
   return (

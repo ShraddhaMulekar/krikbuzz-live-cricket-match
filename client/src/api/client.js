@@ -110,3 +110,11 @@ export function askMatch(matchId, question, token) {
     token,
   })
 }
+
+export function simulateMatch(matchId, action, token) {
+  return apiRequest(`/api/matches/${matchId}/simulate`, {
+    method: "POST",
+    body: { action },
+    token,
+  })
+}
